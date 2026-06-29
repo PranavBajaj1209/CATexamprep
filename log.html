@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="theme-color" content="#1a1a2e"/>
+<title>CAT Log • Quick Entry</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0f0f1a;
+    --card:#1a1a2e;
+    --card2:#22223a;
+    --accent:#6c63ff;
+    --accent2:#ff6b6b;
+    --green:#43e97b;
+    --amber:#f9ca24;
+    --text:#f0f0ff;
+    --muted:#8888aa;
+    --border:#2a2a44;
+    --radius:16px;
+  }
+  html,body{min-height:100vh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+  body{padding:0 0 env(safe-area-inset-bottom) 0}
+
+  .header{padding:20px 20px 12px;display:flex;align-items:center;justify-content:space-between}
+  .header-left h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+  .header-left p{font-size:13px;color:var(--muted);margin-top:2px}
+  .exam-pill{background:var(--card2);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:600;color:var(--accent)}
+
+  .today-card{margin:0 16px 16px;background:var(--card);border-radius:var(--radius);padding:18px;border:1px solid var(--border)}
+  .today-card h2{font-size:14px;color:var(--muted);font-weight:500;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+  .date-big{font-size:26px;font-weight:700}
+  .days-chip{margin-top:6px;display:inline-flex;align-items:center;gap:6px;background:var(--accent)22;border-radius:20px;padding:4px 12px;font-size:13px;color:var(--accent);font-weight:600}
+
+  .section-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--muted);margin:0 20px 10px}
+
+  .hours-card{margin:0 16px 16px;background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--border)}
+  .hours-card h2{font-size:14px;font-weight:600;margin-bottom:16px}
+  .hour-display{font-size:48px;font-weight:800;color:var(--accent);text-align:center;letter-spacing:-1px;margin-bottom:4px}
+  .hour-sub{text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px}
+  .hour-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .hbtn{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px 4px;font-size:15px;font-weight:700;color:var(--text);cursor:pointer;text-align:center;transition:background .12s,transform .08s}
+  .hbtn:active{background:var(--accent);transform:scale(0.95)}
+  .hbtn.selected{background:var(--accent);border-color:var(--accent);color:#fff}
+  .log-btn{margin-top:14px;width:100%;padding:16px;background:var(--accent);border:none;border-radius:14px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;transition:opacity .12s,transform .08s;letter-spacing:-0.2px}
+  .log-btn:active{opacity:.85;transform:scale(0.98)}
+  .log-btn:disabled{opacity:.4;cursor:default}
+
+  .tasks-card{margin:0 16px 16px;background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--border)}
+  .tasks-card h2{font-size:14px;font-weight:600;margin-bottom:14px}
+  .task-item{display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .task-item:last-child{border-bottom:none;padding-bottom:0}
+  .task-cb{width:24px;height:24px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;transition:background .12s,border-color .12s;margin-top:1px}
+  .task-cb.done{background:var(--green);border-color:var(--green)}
+  .task-text{font-size:15px;line-height:1.4;flex:1;cursor:pointer}
+  .task-text.done{text-decoration:line-through;color:var(--muted)}
+  .tag{font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;flex-shrink:0;margin-top:3px}
+  .tag-qa{background:#ff6b6b22;color:#ff6b6b}
+  .tag-varc{background:#6c63ff22;color:#6c63ff}
+  .tag-dilr{background:#f9ca2422;color:#f9ca24}
+
+  .mood-card{margin:0 16px 16px;background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--border)}
+  .mood-card h2{font-size:14px;font-weight:600;margin-bottom:14px}
+  .mood-btns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .mood-btn{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:12px 4px;font-size:22px;cursor:pointer;text-align:center;transition:transform .08s,background .12s}
+  .mood-btn:active{transform:scale(0.9)}
+  .mood-btn.selected{background:var(--card2);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)44}
+  .mood-label{font-size:10px;color:var(--muted);text-align:center;margin-top:4px}
+
+  .streak-card{margin:0 16px 16px;background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--border);display:flex;align-items:center;gap:16px}
+  .streak-num{font-size:40px;font-weight:800;color:var(--green);line-height:1}
+  .streak-info p{font-size:14px;font-weight:600}
+  .streak-info span{font-size:12px;color:var(--muted)}
+  .streak-dots{display:flex;gap:4px;margin-top:8px}
+  .sdot{width:10px;height:10px;border-radius:50%}
+  .sdot-on{background:var(--green)}
+  .sdot-off{background:var(--border)}
+  .sdot-today{background:var(--accent)}
+
+  .toast{position:fixed;bottom:40px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green);color:#0f1a0f;padding:14px 24px;border-radius:40px;font-size:15px;font-weight:700;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;white-space:nowrap;z-index:100}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .bottom-space{height:40px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>CAT Prep Log</h1>
+    <p id="header-date">Today</p>
+  </div>
+  <div class="exam-pill" id="days-pill">— days left</div>
+</div>
+<div style="padding:0 20px 14px"><a href="index.html" style="font-size:12px;color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:4px">📊 Open full dashboard →</a></div>
+
+<div class="today-card">
+  <h2>Study date</h2>
+  <div class="date-big" id="full-date"></div>
+  <div class="days-chip">
+    <span>🎯</span>
+    <span id="chip-days">— days to CAT 2026</span>
+  </div>
+</div>
+
+<p class="section-label">Hours studied today</p>
+<div class="hours-card">
+  <div class="hour-display" id="hour-display">0</div>
+  <div class="hour-sub">tap to select hours</div>
+  <div class="hour-btns">
+    <div class="hbtn" onclick="setHours(0.5)">½</div>
+    <div class="hbtn" onclick="setHours(1)">1</div>
+    <div class="hbtn" onclick="setHours(1.5)">1½</div>
+    <div class="hbtn" onclick="setHours(2)">2</div>
+    <div class="hbtn" onclick="setHours(2.5)">2½</div>
+    <div class="hbtn" onclick="setHours(3)">3</div>
+    <div class="hbtn" onclick="setHours(3.5)">3½</div>
+    <div class="hbtn" onclick="setHours(4)">4</div>
+    <div class="hbtn" onclick="setHours(4.5)">4½</div>
+    <div class="hbtn" onclick="setHours(5)">5</div>
+    <div class="hbtn" onclick="setHours(5.5)">5½</div>
+    <div class="hbtn" onclick="setHours(6)">6+</div>
+  </div>
+  <button class="log-btn" id="log-btn" onclick="logDay()" disabled>Log today's study</button>
+</div>
+
+<p class="section-label">Today's tasks</p>
+<div class="tasks-card">
+  <div id="task-list"></div>
+</div>
+
+<p class="section-label">How are you feeling?</p>
+<div class="mood-card">
+  <div class="mood-btns">
+    <div onclick="setMood(0)">
+      <div class="mood-btn" id="mood-0">😩</div>
+      <div class="mood-label">Rough</div>
+    </div>
+    <div onclick="setMood(1)">
+      <div class="mood-btn" id="mood-1">😕</div>
+      <div class="mood-label">Meh</div>
+    </div>
+    <div onclick="setMood(2)">
+      <div class="mood-btn" id="mood-2">😐</div>
+      <div class="mood-label">Okay</div>
+    </div>
+    <div onclick="setMood(3)">
+      <div class="mood-btn" id="mood-3">😊</div>
+      <div class="mood-label">Good</div>
+    </div>
+    <div onclick="setMood(4)">
+      <div class="mood-btn" id="mood-4">🔥</div>
+      <div class="mood-label">On fire</div>
+    </div>
+  </div>
+</div>
+
+<p class="section-label">Study streak</p>
+<div class="streak-card">
+  <div class="streak-num" id="streak-num">0</div>
+  <div class="streak-info">
+    <p>day streak</p>
+    <span>Keep it going!</span>
+    <div class="streak-dots" id="streak-dots"></div>
+  </div>
+</div>
+
+<div class="bottom-space"></div>
+<div class="toast" id="toast">✓ Logged!</div>
+
+<script>
+const EXAM = new Date('2026-11-29');
+const TODAY = new Date();
+const KEY = 'cat_mobile_v1';
+
+let data = {hours:{}, tasks:[], moods:{}, streak:0};
+try { const s = localStorage.getItem(KEY); if(s) data = {...data,...JSON.parse(s)}; } catch(e){}
+
+const todayKey = TODAY.toISOString().slice(0,10);
+let selectedHours = 0;
+let selectedMood = -1;
+
+// Init date display
+const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+document.getElementById('header-date').textContent = days[TODAY.getDay()] + ', ' + months[TODAY.getMonth()] + ' ' + TODAY.getDate();
+document.getElementById('full-date').textContent = TODAY.getDate() + ' ' + months[TODAY.getMonth()] + ' ' + TODAY.getFullYear();
+const daysLeft = Math.ceil((EXAM - TODAY) / 86400000);
+document.getElementById('days-pill').textContent = daysLeft + ' days left';
+document.getElementById('chip-days').textContent = daysLeft + ' days to CAT 2026';
+
+const DEFAULT_TASKS = [
+  {text:'Read 2 RC passages (The Hindu editorial)',tag:'varc'},
+  {text:'QA — Percentages & Ratios practice (1.5 hrs)',tag:'qa'},
+  {text:'DILR — 1 seating arrangement puzzle set',tag:'dilr'},
+];
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){} cloudSave();}
+
+function setHours(h){
+  selectedHours = h;
+  document.getElementById('hour-display').textContent = h % 1 === 0 ? h : h.toFixed(1);
+  document.querySelectorAll('.hbtn').forEach(b=>{b.classList.remove('selected')});
+  event.target.classList.add('selected');
+  document.getElementById('log-btn').disabled = false;
+}
+
+function setMood(m){
+  selectedMood = m;
+  document.querySelectorAll('.mood-btn').forEach((b,i)=>{
+    b.classList.toggle('selected', i === m);
+  });
+}
+
+function logDay(){
+  if(!selectedHours) return;
+  data.hours[todayKey] = selectedHours;
+  if(selectedMood >= 0) data.moods[todayKey] = selectedMood;
+  save();
+  calcStreak();
+  renderStreak();
+  showToast('✓ ' + selectedHours + ' hrs logged!');
+  document.getElementById('log-btn').textContent = '✓ Logged ' + selectedHours + ' hrs today';
+  document.getElementById('log-btn').style.background = '#43e97b';
+  document.getElementById('log-btn').style.color = '#0f1a0f';
+  document.getElementById('log-btn').disabled = true;
+}
+
+function calcStreak(){
+  let s = 0;
+  for(let i=0;i<=60;i++){
+    const d = new Date(TODAY); d.setDate(d.getDate()-i);
+    const k = d.toISOString().slice(0,10);
+    if((data.hours[k]||0) > 0) s++; else break;
+  }
+  data.streak = s;
+}
+
+function renderStreak(){
+  document.getElementById('streak-num').textContent = data.streak || 0;
+  const dots = document.getElementById('streak-dots');
+  let html = '';
+  for(let i=6;i>=0;i--){
+    const d = new Date(TODAY); d.setDate(d.getDate()-i);
+    const k = d.toISOString().slice(0,10);
+    const cls = i===0 ? 'sdot sdot-today' : (data.hours[k]||0)>0 ? 'sdot sdot-on' : 'sdot sdot-off';
+    html += `<div class="${cls}" title="${k}"></div>`;
+  }
+  dots.innerHTML = html;
+}
+
+function renderTasks(){
+  const tasks = data.tasks.length ? data.tasks : DEFAULT_TASKS.map(t=>({...t,done:false}));
+  const el = document.getElementById('task-list');
+  el.innerHTML = tasks.map((t,i)=>`
+    <div class="task-item">
+      <div class="task-cb ${t.done?'done':''}" onclick="toggleTask(${i})">
+        ${t.done ? '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7l3.5 3.5L12 3" stroke="#0f1a0f" stroke-width="2.2" stroke-linecap="round"/></svg>' : ''}
+      </div>
+      <div class="task-text ${t.done?'done':''}" onclick="toggleTask(${i})">${t.text}</div>
+      <div class="tag tag-${t.tag}">${t.tag.toUpperCase()}</div>
+    </div>
+  `).join('');
+}
+
+function toggleTask(i){
+  if(!data.tasks.length) data.tasks = DEFAULT_TASKS.map(t=>({...t,done:false}));
+  data.tasks[i].done = !data.tasks[i].done;
+  save(); renderTasks();
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+// Init
+if((data.hours[todayKey]||0) > 0){
+  const h = data.hours[todayKey];
+  document.getElementById('hour-display').textContent = h % 1 === 0 ? h : h.toFixed(1);
+  document.getElementById('log-btn').textContent = '✓ Logged ' + h + ' hrs today';
+  document.getElementById('log-btn').style.background = '#43e97b';
+  document.getElementById('log-btn').style.color = '#0f1a0f';
+  document.getElementById('log-btn').disabled = true;
+}
+if(data.moods[todayKey] !== undefined){
+  document.querySelectorAll('.mood-btn').forEach((b,i)=>{
+    b.classList.toggle('selected', i === data.moods[todayKey]);
+  });w
+  selectedMood = data.moods[todayKey];
+}
+calcStreak(); renderStreak(); renderTasks();
+
+/* ===== CLOUD SYNC (Supabase) =====
+   1. Create a free project at supabase.com
+   2. Run the SQL in setup.sql (see README) to create the app_state table + RLS
+   3. Paste your Project URL and anon public key below
+   4. Paste the SAME two values into cat_dashboard.html so both apps talk to the same backend
+*/
+const SUPABASE_URL = 'https://hzapazdeclpsmhodmvcs.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6YXBhemRlY2xwc21ob2RtdmNzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MTY1NDAsImV4cCI6MjA5ODI5MjU0MH0.Z9QhpDzznoZYJiOX3Z_1jvjfIAJ9-dWyo7LWIYwRsJY';
+const sb = (SUPABASE_URL.startsWith('http')) ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let cloudReady = false, saveTimer = null;
+
+function refreshAllMobile(){
+  calcStreak(); renderStreak(); renderTasks();
+  const h = data.hours[todayKey];
+  if(h > 0){
+    document.getElementById('hour-display').textContent = h % 1 === 0 ? h : h.toFixed(1);
+    document.getElementById('log-btn').textContent = '✓ Logged ' + h + ' hrs today';
+    document.getElementById('log-btn').style.background = '#43e97b';
+    document.getElementById('log-btn').style.color = '#0f1a0f';
+    document.getElementById('log-btn').disabled = true;
+  }
+  if(data.moods[todayKey] !== undefined){
+    document.querySelectorAll('.mood-btn').forEach((b,i)=>{ b.classList.toggle('selected', i === data.moods[todayKey]); });
+  }
+}
+
+async function loadCloudState(){
+  const { data: { session } } = await sb.auth.getSession();
+  if(!session) return;
+  const uid = session.user.id;
+  const { data: row } = await sb.from('app_state').select('data').eq('user_id', uid).maybeSingle();
+  if(row && row.data){
+    data = {...data, ...row.data};
+    save(); // sync merged state back to localStorage (without re-triggering cloud loop issues)
+  } else {
+    await sb.from('app_state').upsert({ user_id: uid, data });
+  }
+  cloudReady = true;
+  refreshAllMobile();
+  subscribeRealtime(uid);
+}
+
+function cloudSave(){
+  if(!cloudReady || !sb) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if(!session) return;
+    await sb.from('app_state').upsert({ user_id: session.user.id, data, updated_at: new Date().toISOString() });
+  }, 500);
+}
+
+function subscribeRealtime(uid){
+  sb.channel('mobile_state_sync')
+    .on('postgres_changes', { event:'*', schema:'public', table:'app_state', filter:`user_id=eq.${uid}` }, payload => {
+      if(payload.new && payload.new.data){
+        data = {...data, ...payload.new.data};
+        try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+        refreshAllMobile();
+      }
+    })
+    .subscribe();
+}
+
+function showLoginOverlay(msg){
+  if(document.getElementById('login-overlay')) return;
+  const div = document.createElement('div');
+  div.id = 'login-overlay';
+  div.style = 'position:fixed;inset:0;background:#0f0f1a;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:9999;font-family:-apple-system,sans-serif;padding:20px;text-align:center';
+  div.innerHTML = `
+    <h2 style="font-size:20px;font-weight:700">Sign in to sync your progress</h2>
+    <p style="font-size:13px;color:#8888aa;max-width:280px">${msg||'Use the same email on desktop and mobile so your data stays in sync.'}</p>
+    <input id="login-email" type="email" placeholder="you@email.com" style="padding:12px;border-radius:10px;border:1px solid #2a2a44;width:240px;background:#1a1a2e;color:#fff;font-size:15px">
+    <button id="login-btn" style="padding:12px 24px;border-radius:10px;background:#6c63ff;border:none;color:#fff;font-weight:700;cursor:pointer;font-size:15px">Send magic link</button>
+    <p id="login-msg" style="font-size:13px;color:#8888aa"></p>
+  `;
+  document.body.appendChild(div);
+  document.getElementById('login-btn').onclick = async () => {
+    const email = document.getElementById('login-email').value.trim();
+    if(!email) return;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: window.location.href } });
+    document.getElementById('login-msg').textContent = error ? error.message : 'Check your email for the login link!';
+  };
+}
+
+if(sb){
+  sb.auth.getSession().then(({ data: { session } }) => {
+    if(session){ loadCloudState(); } else { showLoginOverlay(); }
+  });
+  sb.auth.onAuthStateChange((event, session) => {
+    if(session){ document.getElementById('login-overlay')?.remove(); loadCloudState(); }
+  });
+} else {
+  console.warn('Supabase not configured yet — running in local-only mode. See setup.sql / README.');
+}
+</script>
+</body>
+</html>
